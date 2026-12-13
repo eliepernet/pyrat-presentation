@@ -1,0 +1,298 @@
+% !TEX program = lualatex
+\documentclass{beamer}
+\usepackage{physics}
+\usepackage{svg}
+\usepackage{beamerthememidcenturymodern}
+\usepackage{amsmath, amssymb}
+\usepackage{bm}
+\usepackage{minted}           % coloration syntaxique
+\usepackage{fontspec}
+\usepackage[french]{babel}
+\usemintedstyle{vs}           % style clair sur fond blanc
+\setminted{fontsize=\tiny, linenos=false, breaklines=true}
+\mcmTheme{DeepBlue}
+\definecolor{mcmNavy}{HTML}{002B4E}
+\definecolor{mcmSteel}{HTML}{8DA0B0}
+% ── Compteur auxiliaire pour la conversion en romain ──
+\newcounter{tocroman}
+
+\newcounter{fignum}
+
+\newcommand{\fignum}{%
+  \stepcounter{fignum}%
+  \textit{\footnotesize Figure~\thefignum}%
+}
+
+\newcommand{\figcaption}[1]{%
+  \stepcounter{fignum}%
+  \textit{\footnotesize Figure~\thefignum~: #1}%
+}
+
+\newcommand{\currentsubsection}{}
+
+% ── Sections : numéros romains ──
+\setbeamertemplate{section in toc}{%
+  \setcounter{tocroman}{\inserttocsectionnumber}%
+  \textbf{\Roman{tocroman}.}\enskip\inserttocsection%
+}
+
+% ── Sections grisées (révélation progressive) ──
+\setbeamertemplate{section in toc shaded}{%
+  \setcounter{tocroman}{\inserttocsectionnumber}%
+  \textcolor{gray}{\Roman{tocroman}.\enskip\inserttocsection}%
+}
+
+% ── Sous-sections : numérotation arabe "X.Y" ──
+\setbeamertemplate{subsection in toc}{%
+  \hspace{1.5em}%
+  \inserttocsectionnumber.\inserttocsubsectionnumber.\enskip%
+  \inserttocsubsection\par%
+}
+
+% ── Sous-sections grisées ──
+\setbeamertemplate{subsection in toc shaded}{%
+  \hspace{1.5em}%
+  \textcolor{gray}{%
+    \inserttocsectionnumber.\inserttocsubsectionnumber.\enskip%
+    \inserttocsubsection%
+  }\par%
+}
+
+\AtBeginSection[]{%
+  \begin{frame}[plain]
+    \setcounter{tocroman}{\thesection}%
+    \begin{tikzpicture}[remember picture, overlay]
+      % barres à gauche, sur toute la hauteur
+      \fill[mcmNavy] (current page.north west) rectangle
+        ([xshift=0.035\paperwidth]current page.south west);
+      \fill[mcmSteel] ([xshift=0.035\paperwidth]current page.north west) rectangle
+        ([xshift=0.048\paperwidth]current page.south west);
+      % libellé + titre, centrés verticalement
+      \node[anchor=west, text width=0.74\paperwidth, align=left, inner sep=0pt]
+        at ([xshift=0.087\paperwidth]current page.west) {%
+          \raggedright\hyphenpenalty=10000\exhyphenpenalty=10000
+          {\footnotesize\bfseries\color{mcmSteel}\textsc{Partie \Roman{tocroman}}\par}
+          \vspace{0.8em}
+          {\fontsize{22}{27}\selectfont\bfseries\color{mcmNavy}\insertsection\par}
+        };
+    \end{tikzpicture}
+  \end{frame}
+}
+
+\AtBeginSubsection[]{%
+  \renewcommand{\currentsubsection}{\insertsubsection}
+}
+
+\usepackage{etoolbox}
+\makeatletter
+\AtBeginEnvironment{frame}{%
+  \ifx\beamer@frametitle\@empty
+    \frametitle{\currentsubsection}%
+  \fi
+}
+\makeatother
+
+\setlength{\parskip}{0pt}
+\addtobeamertemplate{block begin}{\vspace{-0.3em}}{}
+\addtobeamertemplate{block end}{\vspace{-0.3em}}{}
+
+\title[Présentation]{}
+\subtitle{Sous-titre}
+\author[Nom]{Nom de l'auteur}
+\date{\today}
+\begin{document}
+
+% --- Page de titre ---
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}[c]
+  \begin{flushleft}
+    {\color{mcmDeepBlue}\large\textbf{Problématique}}\\[1em]
+    {\color{black}\LARGE
+      Comment pouvez-nous vaincre un adversaire dans une partie de PyRat ?
+    }
+  \end{flushleft}
+\end{frame}
+
+% --- Table des matières ---
+\begin{frame}{Sommaire}
+  \tiny
+  \tableofcontents
+\end{frame}
+
+% ============================================================
+\section{Le recuit simulé}
+% ============================================================
+
+\subsection{Principe}
+
+\begin{frame}{\currentsubsection}
+  \begin{block}{Problème}
+    Améliorer le parcourt glouton sans rester bloqué dans un minimum local.
+  \end{block}
+
+  \begin{block}{Idée}
+    \begin{itemize}
+      \item Partir d'un parcourt de départ glouton.
+      \item La modifier légèrement au hasard selon plusieurs stratégies.
+      \item La garder si elle est meilleure, et parfois même si elle est moins
+            bonne, pour ne pas rester bloqué dans un optimum local.
+      \item 5000 étape dans \it{prepocessing} et 200 à chaque \it{turn}.
+    \end{itemize}
+  \end{block}
+\end{frame}
+
+\subsection{Critère de Metrolis et refroidissement}
+
+\begin{frame}{\currentsubsection}
+  \footnotesize
+  \begin{block}{Règle de Metropolis (on maximise un score)}
+    Avec $\Delta = \text{score(candidate)} - \text{score(courante)}$, la candidate
+    est gardée si $\Delta \geq 0$, sinon avec la probabilité
+    \[
+      p = e^{\Delta / T}
+    \]
+  \end{block}
+
+  \begin{block}{Refroidissement}
+    La température décroît de $T_0$ à $T_1$ au fil des $N$ itérations :
+    \[
+      T_k = T_0 \left( \frac{T_1}{T_0} \right)^{k/N}
+    \]
+    \begin{itemize}
+      \item $T$ élevée : presque tout est accepté, on explore.
+      \item $T$ basse : seules les améliorations passent, on affine.
+    \end{itemize}
+    On renvoie le meilleur parcourt rencontré.
+  \end{block}
+\end{frame}
+
+\subsection{Modifier le parcourt}
+
+\begin{frame}{\currentsubsection}
+  D'où vient le parcours candidat ? 
+
+  \begin{itemize}
+    \item \textbf{Swap} : échange deux fromages au hasard.
+    \item \textbf{Or-opt} : Change un fromage de position.
+    \item \textbf{2-opt} : inverse l'ordre de deux segments du parcourt (supprime les croisements/aller retour).
+  \end{itemize}
+
+  \begin{block}{Choix du mouvement}
+    Chaque probabilité est calculé de manière empirique 
+  \end{block}
+
+  \includegraphics[width=\textwidth]{parcours.jpg}\\
+  \figcaption{Stratégie 2-opt}
+\end{frame}
+
+\subsection{Résultats}
+
+\begin{frame}{Résultats}
+  \footnotesize
+  \begin{itemize}
+    \item Test sur 20 seeds dans les mêmes conditions (labyrinthe $25 \times 20$, 41 fromages, 20\,\% de boue).
+    \item Gain par seed : de 9 à 23\,\%. Écart moyen entre les 5 essais du recuit : 8,6 tours.
+  \end{itemize}  
+`
+  \vspace{0.3em}
+  \begin{columns}[T]
+    \column{0.48\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{fig_tours_par_seed.pdf}\\
+      \figcaption{Tours pour tout ramasser}
+    \column{0.48\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{fig_gain_par_seed.pdf}\\
+      \figcaption{Gain du recuit par seed}
+  \end{columns}
+\end{frame}
+
+
+% ============================================================
+\section{Anticipation de l'adversaire}
+% ============================================================
+
+\subsection{Évaluer par une course}
+
+\begin{frame}{\currentsubsection}
+  \begin{block}{Score d'une tournée}
+    Le score n'est plus la longueur de la tournée, mais le résultat d'une course
+    simulée : je suis ma tournée, l'adversaire va vers sa cible puis toujours vers
+    le fromage le plus proche (comportement glouton), et le premier arrivé prend le fromage.
+    \[
+      \text{score} = \text{mes fromages} - \text{ses fromages}
+    \]
+  \end{block}
+
+  \begin{itemize}
+    \item Si l'adversaire prend ma cible, je perds le temps déjà passé à m'y rendre.
+    \item En cas d'égalité, l'adversaire gagne (hypothèse prudente).
+  \end{itemize}
+\end{frame}
+
+\subsection{Deviner sa cible}
+
+\begin{frame}{\currentsubsection}
+  \begin{itemize}
+    \item À chaque tour, ses cibles possibles sont les fromages dont il s'est
+          \emph{rapproché} avec son dernier pas.
+    \item On ne garde que celles qui étaient déjà possibles aux tours précédents.
+    \item La cible retenue est la plus proche de lui ; la liste est remise à zéro
+          quand il mange un fromage.
+  \end{itemize}
+\end{frame}
+
+\subsection{Voler sans se faire devancer}
+
+\begin{frame}{\currentsubsection}
+  \begin{itemize}
+    \item Un fromage est \textbf{volable} si $d_{\text{moi}} < d_{\text{adv}}$ :
+          on vise en priorité ceux qui sont le plus proches de l'adversaire.
+    \item Le fromage \textbf{perdu} est celui qu'il vise et qu'il atteint avant moi :
+          il est placé en fin de tournée et jamais visé en premier.
+  \end{itemize}
+
+  \begin{block}{Tournée de départ en trois blocs}
+    \begin{enumerate}
+      \item Les fromages volables, les plus proches de l'adversaire d'abord.
+      \item Les autres fromages, les plus proches de moi d'abord.
+      \item Le fromage perdu, en dernier.
+    \end{enumerate}
+    Le recuit part de cet ordre et l'améliore, à chaque tour.
+  \end{block}
+\end{frame}
+
+% ============================================================
+\section{Structure et tests}
+% ============================================================
+
+\begin{frame}{Structure de annealing}
+  \begin{itemize}
+    \item Une classe mère pour le recuit
+    \item Deux classes filles selon si l'on a un adversaire
+    \item Une classe pour gérer la décroissance de la température
+  \end{itemize}
+
+  \includegraphics[width=\textwidth]{diag.png}\\
+  \figcaption{Gain du recuit par seed}
+\end{frame}
+
+% ============================================================
+\section{Conclusion}
+% ============================================================
+
+\begin{frame}{Conclusion}
+  \begin{itemize}
+    \item Le recuit explore beaucoup de tournées grâce à trois mouvements, et la
+          température évite de rester bloqué dans un optimum local.
+    \item La simulation de course et la cible devinée permettent d'anticiper
+          l'adversaire et de lui voler ses fromages.
+    \item Perspective : plusieurs hypothèses sur son comportement, et calcul
+          accéléré pour plus d'itérations par tour.
+  \end{itemize}
+\end{frame}
+
+\end{document}
