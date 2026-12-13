@@ -96,9 +96,9 @@
 \addtobeamertemplate{block begin}{\vspace{-0.3em}}{}
 \addtobeamertemplate{block end}{\vspace{-0.3em}}{}
 
-\title[Présentation]{}
-\subtitle{Sous-titre}
-\author[Nom]{Nom de l'auteur}
+\title[Présentation]{Présentation de notre stratégie PyRat}
+\subtitle{Utilisation du recuit simulé}
+\author[Nom]{ROULLEAU Hannah, DESCAMPS Lucas, PERNET Elie}
 \date{\today}
 \begin{document}
 
@@ -111,7 +111,7 @@
   \begin{flushleft}
     {\color{mcmDeepBlue}\large\textbf{Problématique}}\\[1em]
     {\color{black}\LARGE
-      Comment pouvez-nous vaincre un adversaire dans une partie de PyRat ?
+      Comment pouvons-nous vaincre un adversaire dans une partie de PyRat ?
     }
   \end{flushleft}
 \end{frame}
@@ -122,35 +122,36 @@
   \tableofcontents
 \end{frame}
 
+\section{Introduction}
+
+\begin{frame}{Introduction}
+  // Pourquoi le recuit simulé ? CHANGER ICI
+\end{frame}
 % ============================================================
 \section{Le recuit simulé}
 % ============================================================
 
-\subsection{Principe}
-
-\begin{frame}{\currentsubsection}
+\begin{frame}{Principe}
   \begin{block}{Problème}
-    Améliorer le parcourt glouton sans rester bloqué dans un minimum local.
+    Améliorer le parcours glouton sans rester bloqué dans un minimum local.
   \end{block}
 
   \begin{block}{Idée}
     \begin{itemize}
-      \item Partir d'un parcourt de départ glouton.
-      \item La modifier légèrement au hasard selon plusieurs stratégies.
-      \item La garder si elle est meilleure, et parfois même si elle est moins
-            bonne, pour ne pas rester bloqué dans un optimum local.
-      \item 5000 étape dans \it{prepocessing} et 200 à chaque \it{turn}.
+      \item Partir d'un parcours de départ glouton.
+      \item Le modifier légèrement au hasard selon plusieurs stratégies.
+      \item Le garder s'il est meilleur, et parfois même s'il est moins
+            bon, pour ne pas rester bloqué dans un optimum local.
+      \item 5000 étapes lors du \textit{preprocessing} et 200 à chaque \textit{turn}.
     \end{itemize}
   \end{block}
 \end{frame}
 
-\subsection{Critère de Metrolis et refroidissement}
-
-\begin{frame}{\currentsubsection}
+\begin{frame}{Critère de Metropolis et refroidissement}
   \footnotesize
   \begin{block}{Règle de Metropolis (on maximise un score)}
-    Avec $\Delta = \text{score(candidate)} - \text{score(courante)}$, la candidate
-    est gardée si $\Delta \geq 0$, sinon avec la probabilité
+    Avec $\Delta = \text{score(candidat)} - \text{score(courant)}$, le parcours candidat
+    est gardé si $\Delta \geq 0$, sinon avec la probabilité
     \[
       p = e^{\Delta / T}
     \]
@@ -162,33 +163,31 @@
       T_k = T_0 \left( \frac{T_1}{T_0} \right)^{k/N}
     \]
     \begin{itemize}
-      \item $T$ élevée : presque tout est accepté, on explore.
-      \item $T$ basse : seules les améliorations passent, on affine.
+      \item $T$ élevée : Les moins bons sont souvent acceptés.
+      \item $T$ basse : seules les améliorations passent.
+      \item On part de $T_0$ pour arriver à $T_1$ au bout de $N$ itérations.
     \end{itemize}
-    On renvoie le meilleur parcourt rencontré.
   \end{block}
 \end{frame}
 
-\subsection{Modifier le parcourt}
 
-\begin{frame}{\currentsubsection}
+\begin{frame}{Modifier le parcours}
   D'où vient le parcours candidat ? 
 
   \begin{itemize}
     \item \textbf{Swap} : échange deux fromages au hasard.
-    \item \textbf{Or-opt} : Change un fromage de position.
-    \item \textbf{2-opt} : inverse l'ordre de deux segments du parcourt (supprime les croisements/aller retour).
+    \item \textbf{Or-opt} : change un fromage de position.
+    \item \textbf{2-opt} : inverse l'ordre d'un segment du parcours (supprime les croisements et les allers-retours).
   \end{itemize}
 
   \begin{block}{Choix du mouvement}
-    Chaque probabilité est calculé de manière empirique 
+    Chaque probabilité est choisie de manière empirique.
   \end{block}
 
   \includegraphics[width=\textwidth]{parcours.jpg}\\
   \figcaption{Stratégie 2-opt}
 \end{frame}
 
-\subsection{Résultats}
 
 \begin{frame}{Résultats}
   \footnotesize
@@ -196,7 +195,6 @@
     \item Test sur 20 seeds dans les mêmes conditions (labyrinthe $25 \times 20$, 41 fromages, 20\,\% de boue).
     \item Gain par seed : de 9 à 23\,\%. Écart moyen entre les 5 essais du recuit : 8,6 tours.
   \end{itemize}  
-`
   \vspace{0.3em}
   \begin{columns}[T]
     \column{0.48\textwidth}
@@ -215,69 +213,176 @@
 \section{Anticipation de l'adversaire}
 % ============================================================
 
-\subsection{Évaluer par une course}
+\begin{frame}{Anticipation de l'adversaire}
+  \begin{itemize}
+    \item Le recuit simulé améliore le glouton mais ne prend pas en compte l'adversaire.
+    \item Nous avons choisi d'essayer au maximum de piquer ses fromages.
+    \item Nous supposerons pour lui un comportement glouton dynamique.
+    \item Nous allons influer sur les paramètres du recuit :
+    \begin{itemize}
+      \item Le parcours initial
+      \item L'évaluation du score d'un parcours
+    \end{itemize}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Choisir le parcours initial}
+
+  \begin{block}{Un départ en trois blocs}
+    On construit un parcours initial en trois blocs :
+  \end{block}
+
+  \footnotesize
+\begin{verbatim}
+FONCTION prenable(f)
+    RETOURNER distance(moi, f) < distance(adversaire, f)
+
+FONCTION initial_path(fromages)
+    perdu <- fromage_perdu(fromages)
+    bloc1 <- fromages f tels que prenable(f),
+             triés par distance à l'ADVERSAIRE croissante
+    bloc2 <- autres fromages sauf perdu,
+             triés par distance à MOI croissante
+    RETOURNER bloc1 + bloc2 + [perdu s'il existe]
+\end{verbatim}
+  \normalsize
+\end{frame}
+
+\begin{frame}[fragile]{Ne pas viser le fromage perdu}
+
+  \begin{block}{Le fromage perdu}
+    C'est le fromage le plus proche de l'adversaire, quand je ne peux
+    pas l'atteindre avant lui. Il ne doit jamais être ma première cible.
+  \end{block}
+
+  \footnotesize
+\begin{verbatim}
+FONCTION fromage_perdu(restants)
+    cible <- fromage de restants le plus proche de l'adversaire
+    SI prenable(cible) ALORS RETOURNER aucun
+    SINON RETOURNER cible
+
+À chaque tour, AVANT le recuit :
+    SI le fromage perdu est en tête du parcours
+        le déplacer à la fin
+
+PENDANT le recuit :
+    SI un parcours candidat commence par le fromage perdu
+        le rejeter
+\end{verbatim}
+  \normalsize
+
+\end{frame}
 
 \begin{frame}{\currentsubsection}
-  \begin{block}{Score d'une tournée}
-    Le score n'est plus la longueur de la tournée, mais le résultat d'une course
-    simulée : je suis ma tournée, l'adversaire va vers sa cible puis toujours vers
-    le fromage le plus proche (comportement glouton), et le premier arrivé prend le fromage.
+  \begin{block}{Score d'un parcours}
+    \begin{itemize}
+      \item Le score n'est plus la longueur du parcours
+      \item Il correspond au score d'une partie simulée 
+      \item À score égal, on garde le parcours le plus rapide
+    \end{itemize}
+
     \[
       \text{score} = \text{mes fromages} - \text{ses fromages}
     \]
   \end{block}
-
-  \begin{itemize}
-    \item Si l'adversaire prend ma cible, je perds le temps déjà passé à m'y rendre.
-    \item En cas d'égalité, l'adversaire gagne (hypothèse prudente).
-  \end{itemize}
 \end{frame}
 
-\subsection{Deviner sa cible}
+\begin{frame}[fragile]{Simuler la course}
+  \scriptsize
+\begin{verbatim}
+FONCTION simuler(parcours)
+    score <- 0
+    TANT QU'il reste des fromages
+        ma_cible <- premier fromage restant de mon parcours
+        sa_cible <- fromage restant le plus proche de l'adversaire
+        calculer mon heure d'arrivée et la sienne
 
-\begin{frame}{\currentsubsection}
-  \begin{itemize}
-    \item À chaque tour, ses cibles possibles sont les fromages dont il s'est
-          \emph{rapproché} avec son dernier pas.
-    \item On ne garde que celles qui étaient déjà possibles aux tours précédents.
-    \item La cible retenue est la plus proche de lui ; la liste est remise à zéro
-          quand il mange un fromage.
-  \end{itemize}
+        SI j'arrive strictement avant
+            score <- score + 1
+            retirer ma_cible
+            SI c'était aussi sa_cible
+                il garde la distance déjà parcourue
+        SINON                          // il gagne les égalités
+            score <- score - 1
+            retirer sa_cible
+            SI c'était aussi ma_cible
+                je garde la distance déjà parcourue
+
+    RETOURNER score - 0,001 * mon_temps
+\end{verbatim}
+  \normalsize
 \end{frame}
 
-\subsection{Voler sans se faire devancer}
+\begin{frame}{Évaluation de la stratégie}
 
-\begin{frame}{\currentsubsection}
-  \begin{itemize}
-    \item Un fromage est \textbf{volable} si $d_{\text{moi}} < d_{\text{adv}}$ :
-          on vise en priorité ceux qui sont le plus proches de l'adversaire.
-    \item Le fromage \textbf{perdu} est celui qu'il vise et qu'il atteint avant moi :
-          il est placé en fin de tournée et jamais visé en premier.
-  \end{itemize}
-
-  \begin{block}{Tournée de départ en trois blocs}
-    \begin{enumerate}
-      \item Les fromages volables, les plus proches de l'adversaire d'abord.
-      \item Les autres fromages, les plus proches de moi d'abord.
-      \item Le fromage perdu, en dernier.
-    \end{enumerate}
-    Le recuit part de cet ordre et l'améliore, à chaque tour.
+  \begin{block}{Le protocole, contre chaque adversaire}
+    \centering
+    20 seeds $\times$ 2 points de départ $\times$ 3 parties
+    $=$ \textbf{120 parties}
   \end{block}
+
+  \medskip
+  \centering
+  \begin{tabular}{lcc}
+    \hline
+    \textbf{Adversaire} & \textbf{Victoires} & \textbf{Écart moyen} \\
+    \hline
+    Glouton & 109 / 120 (91\,\%) & $+4{,}8$ fromages \\
+    Recuit sans anticipation & 111 / 120 (93\,\%) & $+5{,}4$ fromages \\
+    \hline
+  \end{tabular}
+
 \end{frame}
 
 % ============================================================
 \section{Structure et tests}
 % ============================================================
 
-\begin{frame}{Structure de annealing}
+\begin{frame}{Structure du recuit simulé}
   \begin{itemize}
     \item Une classe mère pour le recuit
-    \item Deux classes filles selon si l'on a un adversaire
+    \item Deux classes filles, selon que l'on a un adversaire ou non
     \item Une classe pour gérer la décroissance de la température
   \end{itemize}
 
   \includegraphics[width=\textwidth]{diag.png}\\
-  \figcaption{Gain du recuit par seed}
+  \figcaption{Structure}
+\end{frame}
+
+\begin{frame}{Temps de calcul}
+  \begin{block}{Protocole de mesure}
+    \footnotesize
+  \begin{itemize}
+    \item Labyrinthe $25 \times 20$, 41 fromages, 20\,\% de boue.
+    \item \textbf{Glouton et sans anticipation}, seuls :
+          5 seeds $\times$ 5 essais $=$ 25 parties chacun.
+    \item \textbf{Avec anticipation}, contre le glouton :
+          5 seeds $\times$ 2 départs $\times$ 3 essais $=$ 30 parties.
+  \end{itemize}
+
+  \end{block}
+  \centering
+  \small
+  \begin{tabular}{lccc}
+    \hline
+    & \textbf{Prétraitement} & \multicolumn{2}{c}{\textbf{Temps par tour}} \\
+    \textbf{Joueur} & moyen & moyen & maximum \\
+    \hline
+    Glouton & 72 ms & 0,07 ms & 0,18 ms \\
+    Recuit sans anticipation & 125 ms & 14 ms & 51 ms \\
+    Recuit avec anticipation & 1\,262 ms & 19 ms & 66 ms \\
+    \hline
+  \end{tabular}
+
+  \bigskip
+
+  \begin{block}{Analyse}
+    \begin{itemize}
+      \item Prétraitement 10 fois plus long avec la simulation, à nombre d'itérations égal (5\,000)
+      \item Encore loin des limites de PyRat
+    \end{itemize}
+  \end{block}
 \end{frame}
 
 % ============================================================
@@ -285,14 +390,7 @@
 % ============================================================
 
 \begin{frame}{Conclusion}
-  \begin{itemize}
-    \item Le recuit explore beaucoup de tournées grâce à trois mouvements, et la
-          température évite de rester bloqué dans un optimum local.
-    \item La simulation de course et la cible devinée permettent d'anticiper
-          l'adversaire et de lui voler ses fromages.
-    \item Perspective : plusieurs hypothèses sur son comportement, et calcul
-          accéléré pour plus d'itérations par tour.
-  \end{itemize}
+  FAIRE LA CONCLUSION
 \end{frame}
 
 \end{document}
