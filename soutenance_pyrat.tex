@@ -60,22 +60,7 @@
 
 \AtBeginSection[]{%
   \begin{frame}[plain]
-    \setcounter{tocroman}{\thesection}%
-    \begin{tikzpicture}[remember picture, overlay]
-      % barres à gauche, sur toute la hauteur
-      \fill[mcmNavy] (current page.north west) rectangle
-        ([xshift=0.035\paperwidth]current page.south west);
-      \fill[mcmSteel] ([xshift=0.035\paperwidth]current page.north west) rectangle
-        ([xshift=0.048\paperwidth]current page.south west);
-      % libellé + titre, centrés verticalement
-      \node[anchor=west, text width=0.74\paperwidth, align=left, inner sep=0pt]
-        at ([xshift=0.087\paperwidth]current page.west) {%
-          \raggedright\hyphenpenalty=10000\exhyphenpenalty=10000
-          {\footnotesize\bfseries\color{mcmSteel}\textsc{Partie \Roman{tocroman}}\par}
-          \vspace{0.8em}
-          {\fontsize{22}{27}\selectfont\bfseries\color{mcmNavy}\insertsection\par}
-        };
-    \end{tikzpicture}
+    \sectionpage
   \end{frame}
 }
 
@@ -98,7 +83,7 @@
 
 \title[Présentation]{Présentation de notre stratégie PyRat}
 \subtitle{Utilisation du recuit simulé}
-\author[Nom]{ROULLEAU Hannah, DESCAMPS Lucas, PERNET Elie}
+\author[Groupe 4]{ROULLEAU Hannah, DESCAMPS Lucas, PERNET Elie}
 \date{\today}
 \begin{document}
 
@@ -125,7 +110,21 @@
 \section{Introduction}
 
 \begin{frame}{Introduction}
-  // Pourquoi le recuit simulé ? CHANGER ICI
+  \begin{block}{Pourquoi le recuit simulé ?}
+    \begin{itemize}
+      \item \textbf{Exhaustif} : optimal mais trop lent ($O(k!)$).
+      \item \textbf{Glouton} : rapide mais bloqué dans des optimums locaux.
+      \item \textbf{Notre choix} : \textbf{Dijkstra} + \textbf{recuit simulé}.
+    \end{itemize}
+  \end{block}
+
+  \begin{block}{Répartition des rôles}
+    \begin{itemize}
+      \item \textbf{Code} : Hannah Roulleau
+      \item \textbf{Documentation} : Elie Pernet
+      \item \textbf{Tests} : Lucas Descamps
+    \end{itemize}
+  \end{block}
 \end{frame}
 % ============================================================
 \section{Le recuit simulé}
@@ -274,7 +273,7 @@ PENDANT le recuit :
 
 \end{frame}
 
-\begin{frame}{\currentsubsection}
+\begin{frame}{Score d'un parcours}
   \begin{block}{Score d'un parcours}
     \begin{itemize}
       \item Le score n'est plus la longueur du parcours
@@ -314,12 +313,84 @@ FONCTION simuler(parcours)
   \normalsize
 \end{frame}
 
+\begin{frame}{Structure du recuit simulé}
+  \begin{itemize}
+    \item Une classe mère pour le recuit
+    \item Deux classes filles, selon que l'on a un adversaire ou non
+    \item Une classe pour gérer la décroissance de la température
+  \end{itemize}
+
+  \includegraphics[width=\textwidth]{diag.png}\\
+  \figcaption{Structure}
+\end{frame}
+
+% ============================================================
+\section{Tests et évaluation de la stratégie}
+% ============================================================
+
+\begin{frame}{Test de la simulation de course}
+  \footnotesize
+  \begin{block}{Valider \texttt{simulate} sur un labyrinthe avec boue}
+    Comparer le vol \texttt{[4, 0]} au parcours naïf \texttt{[0, 4]} et tester les égalités.
+  \end{block}
+
+  \vspace{0.4em}
+  \begin{center}
+    \begin{tikzpicture}[
+      scale=0.92, transform shape,
+      cell/.style={circle, draw=mcmNavy, thick, minimum size=0.62cm, inner sep=1pt, font=\scriptsize\bfseries},
+      cheese/.style={cell, fill=mcmNavy!15},
+      player/.style={cell, fill=mcmNavy, text=white}
+    ]
+      \node[cheese, label=below:{\tiny Fromage}] (c0) at (0,0) {0};
+      \node[cell] (c1) at (1.5,0) {1};
+      \node[player, label=below:{\tiny Moi}] (c2) at (3.0,0) {2};
+      \node[cell] (c3) at (4.5,0) {3};
+      \node[cheese, label=below:{\tiny Vol}] (c4) at (6.0,0) {4};
+      \node[cell] (c5) at (8.0,0) {5};
+      \node[player, fill=mcmSteel, label=below:{\tiny Adv.}] (c6) at (9.5,0) {6};
+
+      \draw[thick, mcmNavy] (c0) -- node[above]{\tiny 1} (c1)
+                            -- node[above]{\tiny 1} (c2)
+                            -- node[above]{\tiny 1} (c3)
+                            -- node[above]{\tiny 1} (c4);
+      \draw[very thick, dashed, mcmSteel] (c4) -- node[above, text=mcmNavy]{\tiny boue (3)} (c5);
+      \draw[thick, mcmNavy] (c5) -- node[above]{\tiny 1} (c6);
+    \end{tikzpicture}
+  \end{center}
+  \vspace{0.3em}
+
+  \begin{itemize}
+    \item \textbf{Reroutage avec boue} : vol de~4 à $t=2$, l'adversaire repart de~5 vers~0 $\Rightarrow$ $+1{,}994$.
+    \item \textbf{Comparaison} : parcours naïf \texttt{[0, 4]} $\Rightarrow$ $-0{,}004$ (le vol est privilégié).
+    \item \textbf{Égalité prudente} : à temps égal ($d_{\text{moi}} = d_{\text{adv}}$), le point va à l'adversaire ($-1$).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Test des invariants du recuit}
+  \footnotesize
+  \begin{block}{Tester un algorithme aléatoire}
+    Vérifier des \textbf{invariants déterministes} sur 10 graines aléatoires (sous-classe contrôlée).
+  \end{block}
+
+  \begin{block}{Propriétés garanties par \texttt{anneal}}
+    \begin{itemize}
+      \item \textbf{Élitisme} : $\text{score}(\text{best}) \geq \text{score}(\text{initial})$.
+      \item \textbf{Permutation valide} : aucun fromage perdu ni dupliqué (\emph{swap}, \emph{or-opt}, \emph{2-opt}).
+      \item \textbf{Contrainte dure} : jamais de départ sur le fromage perdu (\texttt{forbidden\_first}).
+    \end{itemize}
+  \end{block}
+
+  \vspace{0.3em}
+  \textbf{Suite complète (34 tests)} : cas nominaux, limites (0/1 fromage), erreurs (\texttt{NotImplementedError}) ; Metropolis testé par \emph{mocking} et statistiques.
+\end{frame}
+
 \begin{frame}{Évaluation de la stratégie}
 
-  \begin{block}{Le protocole, contre chaque adversaire}
+  \begin{block}{Protocole (labyrinthe $25 \times 20$, 41 fromages, 20\,\% de boue)}
     \centering
     20 seeds $\times$ 2 points de départ $\times$ 3 parties
-    $=$ \textbf{120 parties}
+    $=$ \textbf{120 parties} par adversaire
   \end{block}
 
   \medskip
@@ -335,35 +406,17 @@ FONCTION simuler(parcours)
 
 \end{frame}
 
-% ============================================================
-\section{Structure et tests}
-% ============================================================
-
-\begin{frame}{Structure du recuit simulé}
-  \begin{itemize}
-    \item Une classe mère pour le recuit
-    \item Deux classes filles, selon que l'on a un adversaire ou non
-    \item Une classe pour gérer la décroissance de la température
-  \end{itemize}
-
-  \includegraphics[width=\textwidth]{diag.png}\\
-  \figcaption{Structure}
-\end{frame}
-
 \begin{frame}{Temps de calcul}
+  \footnotesize
   \begin{block}{Protocole de mesure}
-    \footnotesize
-  \begin{itemize}
-    \item Labyrinthe $25 \times 20$, 41 fromages, 20\,\% de boue.
-    \item \textbf{Glouton et sans anticipation}, seuls :
-          5 seeds $\times$ 5 essais $=$ 25 parties chacun.
-    \item \textbf{Avec anticipation}, contre le glouton :
-          5 seeds $\times$ 2 départs $\times$ 3 essais $=$ 30 parties.
-  \end{itemize}
-
+    \begin{itemize}
+      \item \textbf{Glouton et sans anticipation} (seuls) : 5 seeds $\times$ 5 essais $=$ 25 parties.
+      \item \textbf{Avec anticipation} (vs glouton) : 5 seeds $\times$ 2 départs $\times$ 3 essais $=$ 30 parties.
+    \end{itemize}
   \end{block}
+
+  \medskip
   \centering
-  \small
   \begin{tabular}{lccc}
     \hline
     & \textbf{Prétraitement} & \multicolumn{2}{c}{\textbf{Temps par tour}} \\
@@ -375,14 +428,43 @@ FONCTION simuler(parcours)
     \hline
   \end{tabular}
 
-  \bigskip
+  \medskip
 
   \begin{block}{Analyse}
     \begin{itemize}
-      \item Prétraitement 10 fois plus long avec la simulation, à nombre d'itérations égal (5\,000)
-      \item Encore loin des limites de PyRat
+      \item Prétraitement $10\times$ plus long avec la simulation (5\,000 itérations).
+      \item Largement sous les limites de PyRat (3\,s en prétraitement).
     \end{itemize}
   \end{block}
+\end{frame}
+
+\begin{frame}{Recul sur les résultats, limites et pistes}
+  \footnotesize
+  \begin{block}{Analyse critique}
+    \begin{itemize}
+      \item \textbf{Variabilité lissée} : départs inversés + 3 essais $\Rightarrow$ avantage significatif ($> 91\,\%$).
+      \item \textbf{Défaites ($\approx 8\,\%$)} : grappes de fromages très favorables au départ adverse.
+    \end{itemize}
+  \end{block}
+
+  \begin{columns}[T]
+    \column{0.48\textwidth}
+      \begin{block}{Forces}
+        \begin{itemize}
+          \item Anticipe et vole l'adversaire.
+          \item Temps maîtrisé (19\,ms/tour).
+          \item Code modulaire et testé.
+        \end{itemize}
+      \end{block}
+    \column{0.48\textwidth}
+      \begin{block}{Limites \& pistes}
+        \begin{itemize}
+          \item Suppose un adversaire glouton.
+          \item Modéliser un adversaire plus fort.
+          \item Optimiser \texttt{simulate} pour plus d'itérations.
+        \end{itemize}
+      \end{block}
+  \end{columns}
 \end{frame}
 
 % ============================================================
@@ -392,8 +474,8 @@ FONCTION simuler(parcours)
 \begin{frame}{Conclusion}
   \begin{itemize}
     \item Le recuit simulé est efficace pour améliorer le parcours glouton.
-    \item Il aurait été intéresant de regarder l'influence du nombre d'itérations de recuit sur le score final.
-    \item Nous n'avons pas pu tester notre stratégie contre d'autres stratégies d'anticipation
+    \item Il aurait été intéressant de regarder l'influence du nombre d'itérations de recuit sur le score final.
+    \item Nous n'avons pas pu tester notre stratégie contre d'autres stratégies d'anticipation.
   \end{itemize}
 \end{frame}
 
